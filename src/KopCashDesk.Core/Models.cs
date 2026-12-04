@@ -149,7 +149,7 @@ public static class ReconciliationRules
     }
 }
 
-public enum IntegrationKind { Taxcom, AstralOfd, Email }
+public enum IntegrationKind { Taxcom, AstralOfd, FirstOfd, Email }
 public sealed record IntegrationProfile(Guid Id, Guid OrganizationId, IntegrationKind Kind, string Name, string SettingsJson, bool Enabled);
 
 public interface IIntegrationAdapter

@@ -23,6 +23,13 @@ internal static class CanonicalFiscalProjection
                 WHERE s.organization_id=o.organization_id AND s.location_id=o.location_id
                 AND s.source='Taxcom.ShiftReport' AND substr(s.closed_at,1,10)=substr(o.occurred_at,1,10)
                 AND ((o.fn<>'' AND s.fn=o.fn) OR (o.kkt_serial<>'' AND s.kkt_serial=o.kkt_serial))
+                AND (o.shift_number IS NULL OR s.shift_number=o.shift_number)))
+              AND NOT (o.source='FirstOfd.API' AND EXISTS(
+                SELECT 1 FROM shift_closures s
+                WHERE s.organization_id=o.organization_id AND s.location_id=o.location_id
+                AND s.source IN ('Taxcom.ShiftReport','Frontol.Report')
+                AND substr(s.closed_at,1,10)=substr(o.occurred_at,1,10)
+                AND ((o.fn<>'' AND s.fn=o.fn) OR (o.kkt_serial<>'' AND s.kkt_serial=o.kkt_serial))
                 AND (o.shift_number IS NULL OR s.shift_number=o.shift_number)));
             """; c.ExecuteNonQuery();
     }

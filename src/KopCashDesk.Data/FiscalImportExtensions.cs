@@ -68,6 +68,34 @@ public static class FiscalImportExtensions
         return !existed;
     }
 
+    /// <summary>Detects an already imported fiscal row from another provider using its stored receipt identity.</summary>
+    public static bool HasEquivalentFiscalOperation(this Database database, CashOperation operation)
+    {
+        using var db = Open(database);
+        using var command = db.CreateCommand();
+        command.CommandText = """
+            SELECT COUNT(*) FROM operations
+            WHERE organization_id=$org AND source<>$source AND source_kind='Fiscal'
+              AND kind=$kind AND payment=$payment AND amount_kopecks=$amount
+              AND julianday(occurred_at) BETWEEN julianday($time)-0.00001 AND julianday($time)+0.00001
+              AND ($fn='' OR fn=$fn)
+              AND ($serial='' OR kkt_serial=$serial)
+              AND ($rnm='' OR registration_number=$rnm)
+              AND ($shift IS NULL OR shift_number=$shift)
+            """;
+        command.Parameters.AddWithValue("$org", operation.OrganizationId.ToString());
+        command.Parameters.AddWithValue("$source", operation.Source);
+        command.Parameters.AddWithValue("$kind", operation.Kind.ToString());
+        command.Parameters.AddWithValue("$payment", operation.Payment.ToString());
+        command.Parameters.AddWithValue("$amount", Money.ToKopecks(operation.Amount));
+        command.Parameters.AddWithValue("$time", operation.OccurredAt.ToString("O"));
+        command.Parameters.AddWithValue("$fn", operation.FiscalDriveNumber.Trim());
+        command.Parameters.AddWithValue("$serial", operation.KktSerial.Trim());
+        command.Parameters.AddWithValue("$rnm", operation.RegistrationNumber.Trim());
+        command.Parameters.AddWithValue("$shift", (object?)operation.ShiftNumber ?? DBNull.Value);
+        return Convert.ToInt64(command.ExecuteScalar()) > 0;
+    }
+
     private static void Audit(SqliteConnection db, SqliteTransaction tx, string action, string details)
     {
         using var command = db.CreateCommand();
