@@ -245,6 +245,9 @@ public partial class MainWindow : Window
         var check = new MenuItem { Header = "Проверить соединение" };
         check.Click += async (_, _) => { if (grid.SelectedItem is IntegrationProfile profile) await CheckIntegration(profile); };
         menu.Items.Add(check);
+        var importOfd = new MenuItem { Header = "Импортировать чеки Первого ОФД..." };
+        importOfd.Click += (_, _) => { if (grid.SelectedItem is IntegrationProfile profile && profile.Kind == IntegrationKind.FirstOfd) EditFirstOfdIntegration(profile); };
+        menu.Items.Add(importOfd);
         grid.ContextMenu = menu;
         grid.MouseDoubleClick += (_, _) => { if (grid.SelectedItem is IntegrationProfile profile) EditIntegration(profile); };
         return grid;
@@ -252,6 +255,11 @@ public partial class MainWindow : Window
 
     private void EditIntegration(IntegrationProfile? original)
     {
+        if (original?.Kind == IntegrationKind.FirstOfd)
+        {
+            EditFirstOfdIntegration(original);
+            return;
+        }
         if (_organizations.Count == 0)
         {
             MessageBox.Show("Сначала добавьте организацию.");
@@ -268,6 +276,26 @@ public partial class MainWindow : Window
         _db.Save(profile);
         _db.Audit("integration.save", profile.Id.ToString());
         RefreshAll();
+        if (profile.Kind == IntegrationKind.FirstOfd) EditFirstOfdIntegration(profile);
+    }
+
+    private void EditFirstOfdIntegration(IntegrationProfile? profile)
+    {
+        var organizations = _db.Organizations();
+        if (organizations.Count == 0)
+        {
+            MessageBox.Show(this, "Сначала добавьте организацию.", "Первый ОФД", MessageBoxButton.OK, MessageBoxImage.Information);
+            Navigate("organizations");
+            return;
+        }
+        var editor = new FirstOfdSettingsWindow(this, _db, _dataDirectory, organizations,
+            profile?.OrganizationId ?? SelectedOrganizationId, profile);
+        editor.ShowDialog();
+        if (editor.Changed)
+        {
+            RefreshAll();
+            StatusText.Text = "Подключение Первого ОФД сохранено";
+        }
     }
 
     private async Task CheckIntegration(IntegrationProfile profile)
