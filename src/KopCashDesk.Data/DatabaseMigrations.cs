@@ -30,6 +30,8 @@ internal static class DatabaseMigrations
         if (version < 4)
             RegisterSchemaMigration.Apply(db);
 
+        CanonicalFiscalProjection.EnsureCurrent(db);
+
         // Data-only business rules are intentionally idempotent and remain outside the schema version.
         // This lets an already-v4 database receive corrected hard KKT bindings without rebuilding tables.
         KnownBusinessRules.ApplyPending(database);

@@ -1,5 +1,6 @@
 using KopCashDesk.Core;
 using KopCashDesk.Data;
+using System.Net.Http;
 using System.Text.Json;
 
 namespace KopCashDesk.Desktop;

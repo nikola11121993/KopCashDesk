@@ -1,14 +1,68 @@
 using KopCashDesk.Core;
 using KopCashDesk.Data;
 using KopCashDesk.Desktop;
+using Microsoft.Data.Sqlite;
 using System.Net;
+using System.Net.Http;
 using System.Text;
+using System.Text.Json;
 using Xunit;
 
 namespace KopCashDesk.Tests;
 
 public sealed class FirstOfdApiTests
 {
+    [Fact]
+    public void ConnectionSettings_ReadProfilesSavedByTheUiAndLegacyCamelCase()
+    {
+        var settings = new FirstOfdConnectionSettings("https://universal-api.1-ofd.ru", "1234567890");
+        Assert.Equal(settings, FirstOfdConnectionSettings.FromJson(JsonSerializer.Serialize(settings)));
+        Assert.Equal(settings, FirstOfdConnectionSettings.FromJson(JsonSerializer.Serialize(settings,
+            new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase })));
+    }
+
+    [Fact]
+    public void Initialize_ReplacesOldV4ViewAndKeepsOnlyTheOverlappingShiftInTotals()
+    {
+        var folder = NewFolder();
+        try
+        {
+            var database = new Database(Path.Combine(folder, "cashdesk.db"));
+            database.Initialize();
+            var organization = new Organization(Guid.NewGuid(), "Организация", "1234567890");
+            var point = new Location(Guid.NewGuid(), organization.Id, "Точка", "Асбест");
+            database.Save(organization);
+            database.Save(point);
+            const string fn = "9287440300123456";
+            var date = new DateTimeOffset(2026, 9, 10, 12, 0, 0, TimeSpan.Zero);
+            database.Save(new ShiftClosure("Taxcom.ShiftReport", "shift-1", organization.Id, point.Id,
+                date, 100m, 0m, 100m, fn, 12));
+            database.UpsertFiscalOperation(new CashOperation("Taxcom.ShiftReport", "shift-1:electronic", organization.Id, point.Id,
+                date, SourceKind.Fiscal, OperationKind.Sale, PaymentKind.Electronic, 100m, null, fn, "", "", "", 12));
+            database.UpsertFiscalOperation(new CashOperation(FirstOfdApiImporter.Source, "covered", organization.Id, point.Id,
+                date, SourceKind.Fiscal, OperationKind.Sale, PaymentKind.Electronic, 100m, null, fn, "", "", "", 12));
+            database.UpsertFiscalOperation(new CashOperation(FirstOfdApiImporter.Source, "uncovered", organization.Id, point.Id,
+                date, SourceKind.Fiscal, OperationKind.Sale, PaymentKind.Electronic, 20m, null, fn, "", "", "", 13));
+            using (var sqlite = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = database.Path }.ToString()))
+            {
+                sqlite.Open();
+                using var legacy = sqlite.CreateCommand();
+                legacy.CommandText = """
+                    DROP VIEW canonical_fiscal_operations;
+                    CREATE VIEW canonical_fiscal_operations AS SELECT * FROM operations WHERE source_kind='Fiscal';
+                    """;
+                legacy.ExecuteNonQuery();
+            }
+
+            Assert.Equal(220m, Assert.Single(database.CanonicalPointDaySummaries(organization.Id, 2026, 9, point.Id)).FiscalElectronic);
+            database.Initialize();
+            database.Initialize();
+            Assert.Equal(120m, Assert.Single(database.CanonicalPointDaySummaries(organization.Id, 2026, 9, point.Id)).FiscalElectronic);
+            Assert.Contains(database.Operations(organization.Id), x => x.Source == FirstOfdApiImporter.Source && x.ExternalId == "covered");
+        }
+        finally { TryDelete(folder); }
+    }
+
     [Theory]
     [InlineData("https://universal-api.1-ofd.ru", true)]
     [InlineData("http://universal-api.1-ofd.ru", false)]

@@ -4,11 +4,8 @@ namespace KopCashDesk.Data;
 
 internal static class CanonicalFiscalProjection
 {
-    public static void Create(SqliteConnection db, SqliteTransaction? tx = null)
-    {
-        using var c = db.CreateCommand(); c.Transaction = tx;
-        c.CommandText = """
-            CREATE VIEW IF NOT EXISTS canonical_fiscal_operations AS
+    private const string Definition = """
+            CREATE VIEW canonical_fiscal_operations AS
             SELECT o.* FROM operations o
             JOIN locations loc ON loc.id=o.location_id AND loc.is_active=1
             WHERE o.source_kind='Fiscal' AND o.source<>'Manual.CashOverride'
@@ -30,7 +27,29 @@ internal static class CanonicalFiscalProjection
                 AND s.source IN ('Taxcom.ShiftReport','Frontol.Report')
                 AND substr(s.closed_at,1,10)=substr(o.occurred_at,1,10)
                 AND ((o.fn<>'' AND s.fn=o.fn) OR (o.kkt_serial<>'' AND s.kkt_serial=o.kkt_serial))
-                AND (o.shift_number IS NULL OR s.shift_number=o.shift_number)));
-            """; c.ExecuteNonQuery();
+                AND (o.shift_number IS NULL OR s.shift_number=o.shift_number)))
+            """;
+
+    public static void Create(SqliteConnection db, SqliteTransaction tx)
+    {
+        using var command = db.CreateCommand();
+        command.Transaction = tx;
+        command.CommandText = Definition;
+        command.ExecuteNonQuery();
+    }
+
+    public static void EnsureCurrent(SqliteConnection db)
+    {
+        using var tx = db.BeginTransaction();
+        using var command = db.CreateCommand();
+        command.Transaction = tx;
+        command.CommandText = "SELECT sql FROM sqlite_master WHERE type='view' AND name='canonical_fiscal_operations'";
+        if (!string.Equals(command.ExecuteScalar() as string, Definition, StringComparison.Ordinal))
+        {
+            command.CommandText = "DROP VIEW IF EXISTS canonical_fiscal_operations";
+            command.ExecuteNonQuery();
+            Create(db, tx);
+        }
+        tx.Commit();
     }
 }

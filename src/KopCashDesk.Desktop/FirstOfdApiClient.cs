@@ -15,9 +15,10 @@ public sealed record FirstOfdConnectionSettings(string BaseUrl, string Organizat
     {
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
-        static string Read(JsonElement element, string name) =>
-            element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
-        return new(Read(root, "baseUrl"), Read(root, "organizationKey"));
+        static string Read(JsonElement element, string name, string alias) =>
+            (element.TryGetProperty(name, out var value) || element.TryGetProperty(alias, out value)) &&
+            value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
+        return new(Read(root, nameof(BaseUrl), "baseUrl"), Read(root, nameof(OrganizationKey), "organizationKey"));
     }
 
     public static bool TryNormalizeBaseUrl(string value, out Uri? uri)
