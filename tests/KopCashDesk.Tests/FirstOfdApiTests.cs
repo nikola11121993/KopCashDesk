@@ -22,7 +22,7 @@ public sealed class FirstOfdApiTests
     }
 
     [Fact]
-    public void Initialize_ReplacesOldV4ViewAndKeepsOnlyTheOverlappingShiftInTotals()
+    public void Initialize_ReplacesOldViewAndKeepsOnlyTheOverlappingShiftInTotals()
     {
         var folder = NewFolder();
         try
@@ -58,7 +58,7 @@ public sealed class FirstOfdApiTests
             database.Initialize();
             database.Initialize();
             Assert.Equal(120m, Assert.Single(database.CanonicalPointDaySummaries(organization.Id, 2026, 9, point.Id)).FiscalElectronic);
-            Assert.Contains(database.Operations(organization.Id), x => x.Source == FirstOfdApiImporter.Source && x.ExternalId == "covered");
+            Assert.Contains(database.Operations(organization.Id), x => x.Source == FirstOfdApiImporter.Source && x.Amount == 100m);
         }
         finally { TryDelete(folder); }
     }
