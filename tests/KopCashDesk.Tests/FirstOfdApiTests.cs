@@ -90,7 +90,7 @@ public sealed class FirstOfdApiTests
         using var http = new HttpClient(handler);
         var api = new FirstOfdApiClient(http, "https://universal-api.1-ofd.ru", "test-api-key");
 
-        var documents = await api.GetDocumentsAsync("6683009222", "000123", "928744", new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 30));
+        var documents = await api.GetDocumentsAsync("6683009222", "000123", "928744", new DateOnly(2026, 9, 1), new DateOnly(2026, 10, 1));
 
         Assert.Empty(documents);
         Assert.Equal(3, requests.Count);
@@ -99,6 +99,9 @@ public sealed class FirstOfdApiTests
         Assert.Equal("Bearer unit-test-token", requests[1].Authorization);
         Assert.Contains("fromDate=2026-09-01T00%3A00%3A00.000", requests[1].Url);
         Assert.Contains("toDate=2026-09-30T23%3A59%3A59.999", requests[1].Url);
+        Assert.Equal("Bearer unit-test-token", requests[2].Authorization);
+        Assert.Contains("fromDate=2026-10-01T00%3A00%3A00.000", requests[2].Url);
+        Assert.Contains("toDate=2026-10-01T23%3A59%3A59.999", requests[2].Url);
     }
 
     [Fact]
